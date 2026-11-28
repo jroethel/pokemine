@@ -373,8 +373,10 @@ async function viewCard(id, stageIdx) {
           <div class="actions idea-box">
             <label class="idea-label" for="alter-text">Type an idea, then pick a button (or leave it blank):</label>
             <textarea id="alter-text" rows="2" placeholder="give it a hat... make it angry... turn it into a dragon..."></textarea>
-            <label class="fresh-check"><input type="checkbox" id="alter-fresh"> Start over (ignore the current art)</label>
             <div class="idea-buttons">
+              <label class="fresh-toggle" title="Ignore the current art and draw a brand new picture instead">
+                <input type="checkbox" id="alter-fresh"><span class="fresh-ball"></span>Start fresh
+              </label>
               <button id="alter">Redraw</button>
               ${rec.stages.length >= 3
                 ? '<span class="fully-evolved" role="status">🌟 Fully evolved!</span>'

@@ -812,9 +812,28 @@ textarea:focus, input:focus, select:focus { border-color: var(--brand-blue); out
 /* auto-grows via JS (one blank line kept free); scrolls past ~8 lines */
 .idea-box textarea { resize: none; overflow-y: auto; line-height: 1.35; }
 .idea-label { font-size: 0.85rem; font-weight: 700; color: #3c5aa6; }
-.fresh-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; margin: 0.4rem 0; }
-.fresh-check input { border-style: solid; }
-.idea-buttons { display: flex; gap: 0.6rem; }
+.idea-buttons { display: flex; align-items: center; gap: 0.6rem; }
+/* Start fresh: a Poke Ball toggle chip - empty ball off, red-and-white ball on */
+.fresh-toggle {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 0.35rem;
+  font-family: "PokeDisplay", var(--font-display); font-size: 0.8rem; letter-spacing: .3px;
+  padding: 0.5rem 0.7rem; border-radius: 12px; cursor: pointer; user-select: none;
+  background: #eef4ff; color: #5a6a88; box-shadow: 0 3px 0 #b9c9e8;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.fresh-toggle:hover { filter: brightness(1.06); }
+.fresh-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.fresh-toggle .fresh-ball {
+  width: 18px; height: 18px; flex: 0 0 auto; border-radius: 50%; border: 2px solid #222;
+  background: linear-gradient(#fff 46%, #222 46%, #222 54%, #fff 54%); position: relative;
+  transition: background .15s;
+}
+.fresh-toggle .fresh-ball::after {
+  content: ''; position: absolute; inset: 5px; background: #fff; border: 1.5px solid #222; border-radius: 50%;
+}
+.fresh-toggle:has(input:checked) { background: var(--poke-red); color: #fff; box-shadow: 0 3px 0 var(--poke-red-deep); }
+.fresh-toggle:has(input:checked) .fresh-ball { background: linear-gradient(#ee1515 46%, #222 46%, #222 54%, #f4f4f4 54%); }
+.fresh-toggle:has(input:focus-visible) { outline: 3px solid var(--poke-blue-alt); outline-offset: 2px; }
 .idea-buttons #alter { flex: 1; }
 .idea-buttons #evolve { flex: 2; }
 /* Redraw and EVOLVE! share the menu-bar display face at one size; EVOLVE keeps

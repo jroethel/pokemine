@@ -30,7 +30,7 @@ test('anthropic: posts to z.ai default with x-api-key + version, returns content
   const { providers } = require('../lib/text-providers');
   let sent;
   global.fetch = async (url, opts) => { sent = { url, headers: opts.headers, body: JSON.parse(opts.body) };
-    return { json: async () => ({ content: [{ text: '{"b":2}' }] }) }; };
+    return { json: async () => ({ content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: '{"b":2}' }] }) }; };
   const out = await providers.anthropic.complete({ system: 's', user: 'u' });
   assert.equal(out, '{"b":2}');
   assert.equal(sent.url, 'https://api.z.ai/api/anthropic/v1/messages');

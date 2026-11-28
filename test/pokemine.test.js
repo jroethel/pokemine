@@ -267,7 +267,7 @@ test('text: callJSON falls back to a sibling provider on a transient error (issu
       e.name = 'TimeoutError';
       throw e;
     }
-    return { json: async () => ({ content: [{ text: '{"ok":2}' }] }) };
+    return { json: async () => ({ content: [{ type: 'text', text: '{"ok":2}' }] }) };
   };
   try {
     const hops = [];
@@ -275,6 +275,14 @@ test('text: callJSON falls back to a sibling provider on a transient error (issu
     assert.deepEqual(result, { ok: 2 });
     assert.equal(n, 2); // one failed gemini attempt, one successful anthropic fallback
     assert.deepEqual(hops, [['gemini', 'anthropic']]); // soft note fires exactly once
+  } finally { global.fetch = realFetch; }
+});
+
+test('text: callJSON parses a reply wrapped in a ```json fence', async () => {
+  const realFetch = global.fetch;
+  global.fetch = async () => ({ json: async () => ({ content: [{ type: 'text', text: '```json\n{"ok":3}\n```' }] }) });
+  try {
+    assert.deepEqual(await callJSON('p', { textProvider: 'anthropic' }), { ok: 3 });
   } finally { global.fetch = realFetch; }
 });
 

@@ -12,10 +12,15 @@ It routes Pokemine's image generation through the consumer Gemini web app instea
 ## Run the driver
 
 - The Pokemine server must be running on `http://localhost:3000` (`npm start`).
-- Keep a **`gemini.google.com` tab open and signed in** in the same Brave profile.
-  The content script only runs on that tab, and it needs your logged-in session to generate.
+- Click the **Pokemine Bridge** icon in Brave's toolbar and click **Launch driver window**.
+  This opens a small dedicated popup window signed into `gemini.google.com` - that popup, not any
+  regular `gemini.google.com` tab, is the driver. A normal tab (even signed in) is ignored; only
+  the window the extension itself opens runs the job-polling content script (see `background.js`).
+  If you're not signed in yet, sign in inside that popup window.
 - With both in place, pick **bridge** in Pokemine's provider dropdown.
-  When the tab is driving, the dropdown shows `bridge`; otherwise `bridge (driver offline)`.
+  When the popup is driving, the dropdown shows `bridge`; otherwise `bridge (driver offline)`.
+- The popup reopens itself automatically if closed accidentally while the server is up; it stays
+  closed if the server isn't running.
 
 Open the Gemini tab's DevTools console to watch progress lines prefixed `[pokemine-bridge]`.
 The driver polls every 3s, runs one job at a time, and posts each result (or error) back to the server.

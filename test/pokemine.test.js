@@ -411,11 +411,28 @@ test('text: rollSpecial rolls only into stage 3 and honors the odds table', () =
   const saved = STAGES.special.odds;
   try {
     STAGES.special.odds = { Mega: 1 };
-    assert.equal(rollSpecial(3), 'Mega');
+    assert.equal(rollSpecial(3).tier, 'Mega');
     STAGES.special.odds = { VMAX: 0, EX: 0, Mega: 0 };
-    assert.equal(rollSpecial(3), null);
+    const miss = rollSpecial(3);
+    assert.equal(miss.tier, null);
+    assert.ok(miss.roll >= 0 && miss.roll < 1); // the raw roll comes back even on a miss
   } finally {
     STAGES.special.odds = saved;
+  }
+});
+
+test('text: rollSpecial returns the raw roll and maps the real odds boundaries (VMAX .15, EX .27, Mega .35)', () => {
+  const realRandom = Math.random;
+  try {
+    const at = r => { Math.random = () => r; return rollSpecial(3); };
+    assert.deepEqual(at(0.1499), { roll: 0.1499, tier: 'VMAX' });
+    assert.equal(at(0.15).tier, 'EX'); // r < acc is exclusive, so the boundary rolls into the next tier
+    assert.equal(at(0.2699).tier, 'EX');
+    assert.equal(at(0.27).tier, 'Mega');
+    assert.equal(at(0.3499).tier, 'Mega');
+    assert.deepEqual(at(0.3501), { roll: 0.3501, tier: null }); // 0.15+0.12+0.08 sums to 0.35000000000000003, so test just past it
+  } finally {
+    Math.random = realRandom;
   }
 });
 
@@ -471,10 +488,19 @@ test('api: create, evolve, alter, patch lifecycle', async () => {
     assert.equal(r.body.stages[1].prompt, 'make it a dragon'); // per-stage Born from
     assert.ok(r.body.stages[1].number > r.body.stages[0].number);
     assert.equal(r.body.stages[1].variant, undefined); // stage 2 never rolls a special
+    assert.equal(r.body.stages[1].specialRoll, undefined); // ...and records no roll
+    const rollLog = path.join(process.env.DATA_DIR, 'special-rolls.log');
+    assert.equal(fs.existsSync(rollLog), false); // nothing logged until a stage 3 roll happens
 
     // second evolution works (3 stages total), a third is refused: TCG rule
     r = await call(`/api/pokemon/${rec.id}/evolve`, 'POST', { provider: 'mock' });
     assert.equal(r.body.stages.length, 3);
+    // the stage 3 roll is recorded on the stage and in the log, and agrees with the variant
+    const { roll, tier } = r.body.stages[2].specialRoll;
+    assert.ok(roll >= 0 && roll < 1);
+    assert.equal(tier, r.body.stages[2].variant ?? null);
+    assert.equal(store.get(rec.id).stages[2].specialRoll.roll, roll); // persisted, not just returned
+    assert.match(fs.readFileSync(rollLog, 'utf8'), new RegExp(`id=${rec.id} stage=3 roll=${roll} tier=${tier ?? 'none'}\\n$`));
     r = await call(`/api/pokemon/${rec.id}/evolve`, 'POST', { provider: 'mock' });
     assert.equal(r.status, 400);
     assert.match(r.body.error, /fully evolved/i);

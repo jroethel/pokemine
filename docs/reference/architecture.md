@@ -61,7 +61,8 @@ Inside: `pokemon.json` plus `stage-1.png`, `stage-2.png`, etc. (and `.v1` backup
       "prompt": "the kid's original words for this stage",
       "number": 7,                   // per-STAGE global collector number (see below)
       "art": "stage-1.png",
-      "variant": "EX"                // present only on a rolled special stage (Section 6)
+      "variant": "EX",               // present only on a rolled special stage (Section 6)
+      "specialRoll": { "roll": 0.2013, "tier": "EX" }  // every stage-3 stage: the raw roll; tier is null on a miss
     }
   ]
 }
@@ -98,11 +99,12 @@ Alter is a plain JSON POST (fast enough not to need streaming).
 
 1. Guard: already 3 stages -> 400 "fully evolved". Real TCG rule: Basic -> Stage 1 -> Stage 2, stop.
 2. **Roll the special variant** (`text.rollSpecial(stageNo)`) - only fires when evolving *into* stage 3. Section 6.
+   The `{ roll, tier }` result goes to the live console, to `<DATA_DIR>/special-rolls.log`, and onto the new stage.
 3. SSE `phase: text` -> `text.evolvedStage(record, guidance, variant)` builds the next stage from the previous one's
    context (name, types, hp, description, backstory) plus any kid guidance and the variant flavor.
 4. SSE `phase: image` -> draw the evolved art. If the provider `supportsReference`, the **previous stage's image is
    passed as a reference image** for visual continuity; otherwise the saved text `description` carries continuity.
-5. Append the new stage (with its own `stage.number`, and `variant` if rolled), save, SSE `done`.
+5. Append the new stage (with its own `stage.number`, `variant` if rolled, and `specialRoll` for stage 3), save, SSE `done`.
 
 ### 4c. Alter / Redraw (`POST /api/pokemon/:id/alter`) - `server.js`
 
@@ -145,7 +147,7 @@ This is the whole current "lane" system, and it lives in one object: `STAGES.spe
 
 ```js
 special: {
-  odds: { VMAX: 0.12, EX: 0.1, Mega: 0.08 },   // rolled ONLY when evolving into stage 3
+  odds: { VMAX: 0.15, EX: 0.12, Mega: 0.08 },  // rolled ONLY when evolving into stage 3
   variants: {
     VMAX: { hpMin: 220, hpMax: 260, dmgMin: 220, dmgMax: 260, label: 'VMAX', art: '...energy...' },
     EX:   { hpMin: 240, hpMax: 300, dmgMin: 240, dmgMax: 300, label: 'EX',   art: '...golden fire...' },
@@ -156,7 +158,8 @@ special: {
 
 What a variant actually changes, end to end:
 
-1. **Roll** - `rollSpecial(3)` walks the odds in order and returns a tier or `null`. Only stage 3 rolls.
+1. **Roll** - `rollSpecial(3)` draws one number in [0, 1), walks the odds cumulatively, and returns `{ roll, tier }`
+   (`tier` is `null` on a miss). Any other stage returns `null`. The roll is saved as `stage.specialRoll`.
 2. **Stats** - `stageShape()` and `clampStage()` swap the normal per-stage bands for the variant's own `hp*/dmg*`
    floors, so a special always out-stats a normal stage 3.
 3. **Text prompt** - `evolvedStage()` adds "This is a rare {variant} mega-style evolution..." and asks for a scenic bg.
@@ -164,10 +167,10 @@ What a variant actually changes, end to end:
 5. **Card render** - `public/app.js` adds a `variant-<tier>` CSS class and a name suffix/prefix
    (`VARIANT_LABELS`, and Mega renders as a prefix "MEGA Name"). The Pokedex list shows a variant chip.
 
-> **Odds discrepancy worth deciding on.** The code comments in `lib/text.js` say the specials "sum to 5%" (line 23)
-> and "sums to 20%" (line 28), but the actual `odds` sum to **0.30**. So today ~30% of final evolutions become
-> special, not the "~1 in 8" the backlog imagined. Pick the real number before you add GX/Gigantamax lanes, because
-> every lane you add here dilutes or inflates that total. This is the single knob that controls specialness rarity.
+> **Odds.** The `odds` sum to **0.35** (VMAX 0.15 + EX 0.12 + Mega 0.08), so ~35% of final evolutions become special.
+> Every lane you add here dilutes or inflates that total. This is the single knob that controls specialness rarity.
+> The real hit rate can be counted from `<DATA_DIR>/special-rolls.log` (one line per stage-3 roll, hit or miss) or from
+> `stage.specialRoll` on each card. Cards evolved before this was recorded have neither, so they cannot be counted.
 
 **To add a lane (GX, Gigantamax, etc.) the mechanical work is:** one entry in `odds`, one in `variants` (bands + art
 phrase + label), one entry in `VARIANT_LABELS` in `app.js`, and one `.variant-<tier>` block in `style.css`.
@@ -183,6 +186,9 @@ That is the full blast radius of a cosmetic+stat lane today. A lane that changes
 - **Cost tracking.** `logCost(provider)` bumps an in-memory session counter and a persistent `costs.json` ledger.
   The ledger is protected: if it is momentarily unreadable (a Drive sync stall), the write is skipped rather than
   clobbering the real totals with zeros.
+- **Special-roll log.** `logRoll()` appends `<iso> id=<id> stage=3 roll=<n> tier=<tier|none>` to
+  `<DATA_DIR>/special-rolls.log` before the evolution runs, so a roll is kept even when the text or image step fails.
+  A retry after a failure rolls again and logs a second line for the same id.
 - **Autocrop** trims the white padding every image arrives with and re-adds a uniform 5% margin, caps the long side
   at 1024, and **never throws** - any failure returns the original art. Pure pixels, no LLM, no cost.
 - **Canon injection.** If `CANON_FILE` is set, its contents are appended to the text system prompt as "Universe canon"

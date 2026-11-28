@@ -229,6 +229,12 @@ function logGeneration({ id = '-', provider, t0, textMs, imageMs, outcome }) {
   fs.appendFileSync(path.resolve(DATA_DIR, 'generation.log'), line);
 }
 
+// Every stage-3 special roll, hit or miss, so the real hit rate can be counted later.
+function logRoll(id, { roll, tier }) {
+  const line = `${new Date().toISOString()} id=${id} stage=3 roll=${roll} tier=${tier ?? 'none'}\n`;
+  fs.appendFileSync(path.resolve(DATA_DIR, 'special-rolls.log'), line);
+}
+
 app.post('/api/pokemon', wrap(async (req, res) => {
   const { prompt, provider = DEFAULT_PROVIDER, trainer, textProvider } = req.body;
   if (!prompt || !prompt.trim()) return res.status(400).json({ error: 'Type an idea first!' });
@@ -322,8 +328,11 @@ app.post('/api/pokemon/:id/evolve', wrap(async (req, res) => {
     const prev = record.stages[record.stages.length - 1];
     const guidance = (instruction || '').trim();
     const stageNo = record.stages.length + 1;
-    const variant = text.rollSpecial(stageNo); // 30% jackpot, only rolling into stage 3
-    LOG('rarity', variant ? `✨ Rolled a rare ${variant} evolution!` : 'No special variant this roll');
+    const special = text.rollSpecial(stageNo); // { roll, tier }, only rolling into stage 3
+    const variant = special?.tier ?? null;
+    if (special) logRoll(record.id, special);
+    const rollNote = special ? ` (roll ${special.roll.toFixed(4)})` : '';
+    LOG('rarity', variant ? `✨ Rolled a rare ${variant} evolution!${rollNote}` : `No special variant this roll${rollNote}`);
     // Steering applies at both levels: the text model shapes the evolution concept
     // (name, category, stats) and the image prompt shapes the art.
     SSE(res, 'phase', PHASES.text);
@@ -363,6 +372,7 @@ The evolved form should look sturdier or sharper than before, same palette, keep
     fresh.stages.push({
       ...stageData, prompt: guidance, number: store.allocCollector(),
       ...(variant ? { variant } : {}),
+      ...(special ? { specialRoll: special } : {}),
       art: store.saveArt(fresh.id, `stage-${freshStageNo}.${extFor(art.mime)}`, art.data),
     });
     store.save(fresh);

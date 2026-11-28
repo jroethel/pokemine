@@ -399,8 +399,10 @@ app.post('/api/pokemon/:id/alter', wrap(async (req, res) => {
   const composed = reference || !stage.description || descInBase ? base : `${base}\nThe creature looks like this: ${stage.description}`;
   // A special stage keeps its look on Redraw: re-append the variant art phrase.
   const prompt = `${composed}${stage.variant ? `\n${text.STAGES.special.variants[stage.variant].art}.` : ''}\n${NO_TEXT}`;
+  LOG('image', `Redrawing ${stage.name}...`);
   const art = await autocrop(await p.generate({ prompt, reference }));
   logCost(provider);
+  LOG('image', 'Art ready');
   // Re-read after the await so a concurrent evolve/alter isn't clobbered (lost update).
   const fresh = store.get(record.id);
   if (!fresh) return res.status(404).json({ error: 'Not found' });
@@ -415,6 +417,8 @@ app.post('/api/pokemon/:id/alter', wrap(async (req, res) => {
 }));
 
 app.delete('/api/pokemon/:id', (req, res) => {
+  const record = store.get(req.params.id);
+  LOG('handoff', `Released ${record ? record.stages[record.stages.length - 1].name : req.params.id} into the wild`);
   store.archive(req.params.id);
   res.json({ ok: true });
 });
@@ -426,6 +430,7 @@ app.delete('/api/pokemon/:id/stage/:idx', (req, res) => {
   if (!record) return res.status(404).json({ error: 'Not found' });
   if (record.stages.length <= 1) return res.status(400).json({ error: 'Release it into the wild to delete the only stage.' });
   if (+req.params.idx !== record.stages.length - 1) return res.status(400).json({ error: 'Only the most recent stage can be deleted.' });
+  LOG('handoff', `Deleted evolution ${record.stages[record.stages.length - 1].name}`);
   res.json(store.deleteLastStage(req.params.id));
 });
 
@@ -453,6 +458,7 @@ app.patch('/api/pokemon/:id', wrap(async (req, res) => {
     record.id = store.renameFor(record.id, fields.name); // dir follows the stage-0 name
   }
   store.save(record);
+  LOG('handoff', `Edited ${stage.name}`);
   res.json(record);
 }));
 

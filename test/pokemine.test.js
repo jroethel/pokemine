@@ -234,6 +234,29 @@ test('providers: extFor maps mime to extension', () => {
   assert.equal(extFor('image/webp'), 'webp');
 });
 
+// A hung outbound image fetch crashed the whole server (undici body-timeout race, 2026-09-02)
+// because nothing bounded it. Assert every image-provider fetch carries an abort signal so a
+// hang fails that one request instead of the process.
+test('providers: gemini and zai image calls all pass an AbortSignal (2026-09-02 crash)', async () => {
+  const realFetch = global.fetch;
+  const signals = [];
+  global.fetch = async (url, opts) => {
+    signals.push(opts?.signal);
+    if (String(url).includes('generativelanguage')) {
+      return { json: async () => ({ candidates: [{ content: { parts: [
+        { inlineData: { data: 'AA==', mimeType: 'image/png' } }] } }] }) };
+    }
+    return { json: async () => ({ data: [{ url: 'https://img.example/x.png' }] }),
+      headers: { get: () => 'image/png' }, arrayBuffer: async () => new ArrayBuffer(0) };
+  };
+  try {
+    await getProvider('gemini').generate({ prompt: 'p' });
+    await getProvider('zai').generate({ prompt: 'p' });
+    assert.equal(signals.length, 3); // gemini call, zai call, zai's image-url fetch
+    for (const s of signals) assert.ok(s instanceof AbortSignal, 'fetch call missing a timeout signal');
+  } finally { global.fetch = realFetch; }
+});
+
 const { callJSON, extractJSON, validateStage } = require('../lib/text');
 
 test('text: callJSON retries once on malformed JSON, succeeds', async () => {

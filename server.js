@@ -15,6 +15,17 @@ const DEFAULT_PROVIDER = process.env.DEFAULT_IMAGE_PROVIDER || 'gemini';
 
 store.init(DATA_DIR);
 
+// ponytail: blunt containment, not a fix for whatever throws - undici can throw a fetch
+// body-timeout error outside any promise our code awaits (crashed the process on 2026-09-02
+// even though the image call it belonged to had already logged 'Art ready'). No supervisor
+// restarts this process (see package.json start), so one bad outbound fetch would otherwise
+// take the whole family's server down. Log and stay up; if this fires often, the real fix is
+// tracking down which fetch's body isn't fully drained before its timeout window closes.
+const crashLog = err => fs.appendFileSync(path.resolve(DATA_DIR, 'errors.log'),
+  `${new Date().toISOString()} contained crash :: ${err?.stack || err}\n`);
+process.on('uncaughtException', err => { console.error('uncaughtException (contained):', err); crashLog(err); });
+process.on('unhandledRejection', err => { console.error('unhandledRejection (contained):', err); crashLog(err); });
+
 // Cost tracking: in-memory session (resets on restart, ~ "today's play session")
 // plus a persistent all-time ledger at <DATA_DIR>/costs.json.
 const COST = { gemini: 0.034, zai: 0.014, bridge: 0, mock: 0, local: 0 }; // zai is an estimate

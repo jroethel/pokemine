@@ -1,0 +1,15 @@
+{
+  "name": "Pokemine",
+  "isolates": {
+    "worktree": {
+      "setup": [
+        "npm ci --prefer-offline --no-audit --no-fund",
+        "[ -f .env ] || cp \"$ULTIMATE_SOURCE/.env\" .env",
+        "[ -d data ] || cp -a --reflink=auto \"$ULTIMATE_SOURCE/data\" data"
+      ]
+    }
+  },
+  "lander": {
+    "checks": [{ "command": "npm test", "timeout": 180 }]
+  }
+}

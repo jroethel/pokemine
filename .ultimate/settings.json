@@ -1,5 +1,6 @@
 {
   "name": "Pokemine",
+  "hooks": { "keepWarm": { "on": false } },
   "isolates": {
     "worktree": {
       "setup": [

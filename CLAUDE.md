@@ -25,6 +25,7 @@ Single Express server, no-build vanilla-JS frontend, JSON-on-disk store.
 - Text provider: the code default is `gemini`; `TEXT_PROVIDER` in `.env` overrides it, and a kid can switch per-browser via the words-by selector.
 - Print layout is a fixed 63x88mm card grid in `public/style.css`. Preserve it.
 - House style in all copy and commits: plain `-` never the em-dash character, no section symbol, and no agent co-author line in commit messages.
+- Home Base (http://macmini/home) reads `public/version.json` and `public/about.json`. When you ship a change to the app itself (`server.js`, `lib/`, `public/`), set `updated` to that day; docs, tests and tooling don't count. If the family will notice the change, also replace the one news line in `about.json`. Dates are YYYY-MM-DD and never in the future. News is plain text of at most 140 characters, without line breaks, links, `<` or `>`, shown for 30 days. Never a personal name: Home Base has no login and this repository is public. Each file stays under 2000 bytes. Anything that breaks these rules is not shown.
 
 ## Run and test
 
